@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "HavocRandomProfiler"
+version = "1.0.0"
+description = "Generate Havoc C2 profiles with ease and randomness"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "faker==40.69.0",
+    "pyMalleableProfileParser==0.3.3",
+]
+
+[project.optional-dependencies]
+# optional: interface IP discovery for Hosts randomization
+netifaces = ["netifaces"]
+# lint + profile validation tooling
+dev = [
+    "flake8",
+    "python-hcl2",
+    "mypy",
+    "ruff",
+    "pyright",
+    "black",
+    "types-netifaces",
+]
+
+[project.scripts]
+HavocRandomProfiler = "HavocRandomProfiler:main"
+
+[tool.setuptools]
+py-modules = ["HavocRandomProfiler"]
+packages = ["modules"]
+
+[tool.black]
+line-length = 79
+target-version = ["py310"]
+
+[tool.ruff]
+line-length = 79
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# banner art lines are intentionally long
+"HavocRandomProfiler.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+no_implicit_optional = true
+check_untyped_defs = true
+disallow_incomplete_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = "mpp.*"
+ignore_missing_imports = true
+
+[tool.pyright]
+venvPath = "."
+venv = "venv"
+pythonVersion = "3.10"
