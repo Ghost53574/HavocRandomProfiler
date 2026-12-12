@@ -14,7 +14,7 @@ Havoc profile schema (`teamserver/pkg/profile/config.go`).
 
 ## Install
 
-Requires python 3.9+.
+Requires python 3.10+.
 
 ```bash
 python3 -m venv venv
