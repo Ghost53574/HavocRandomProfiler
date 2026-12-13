@@ -24,7 +24,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--read",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Directory to read CS profiles from",
     )
     parser.add_argument(
@@ -50,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--arch",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Selected architecture between x86, x64 & x86_64",
     )
     parser.add_argument(
@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--profile",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Select a traffic profile",
     )
     parser.add_argument(
@@ -66,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--host",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="The listeners ip",
     )
     parser.add_argument(
@@ -74,7 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--hosts",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="The hosts array in the form of 10.0.0.1,10.0.0.2",
     )
     parser.add_argument(
@@ -82,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--port",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Set the port for listeners to listen on",
     )
     parser.add_argument(
@@ -90,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--listeners",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Set the listeners to use",
     )
     parser.add_argument(
@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mports",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Set's the min port and max port for randomization",
     )
     parser.add_argument(
@@ -115,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--outfile",
         type=str,
         action="store",
-        default="Nothing",
+        default=None,
         help="Output file of the final Havoc C2 profile",
     )
     parser.add_argument(

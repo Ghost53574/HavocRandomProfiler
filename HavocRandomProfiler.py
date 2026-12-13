@@ -39,13 +39,6 @@ BANNER = """
 """
 
 
-def _arg(value: str, default: str | None = None) -> str | None:
-    """Return the argument value unless it is the 'Nothing' sentinel."""
-    if value == "Nothing":
-        return default
-    return value
-
-
 def main() -> None:
     """Run the profile generator."""
     arguments = args.build_parser().parse_args()
@@ -65,16 +58,16 @@ def main() -> None:
         util.list_profiles(profiles)
         sys.exit(0)
 
-    profile = _arg(arguments.profile, "any")
+    profile = arguments.profile or "any"
     arch = util.parse_arch(arguments.arch)
-    host = _arg(arguments.host)
-    hosts = _arg(arguments.hosts)
-    port = _arg(arguments.port)
-    listeners = _arg(arguments.listeners)
-    outfile = _arg(arguments.outfile)
+    host = arguments.host
+    hosts = arguments.hosts
+    port = arguments.port
+    listeners = arguments.listeners
+    outfile = arguments.outfile
     config = util.load_config(path=arguments.config)
 
-    if arguments.mports != "Nothing":
+    if arguments.mports is not None:
         min_port, max_port = util.parse_port_range(arguments.mports)
     else:
         min_port = 1024

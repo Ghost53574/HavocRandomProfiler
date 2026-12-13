@@ -298,7 +298,7 @@ def load_traffic_profiles(
     args: argparse.Namespace,
 ) -> tuple[list[str], dict[str, Any]]:
     """Load traffic profiles from a CS directory or the built-in ones."""
-    if args.read != "Nothing":
+    if args.read is not None:
         loaded_profiles = get_cs_profiles(args.read)
         profiles_data = {}
         names = []
@@ -310,9 +310,9 @@ def load_traffic_profiles(
     return load_profiles()
 
 
-def parse_arch(arch_arg: str) -> Arch | None:
+def parse_arch(arch_arg: str | None) -> Arch | None:
     """Convert the CLI arch string to an Arch member."""
-    if arch_arg == "Nothing":
+    if arch_arg is None:
         return None
     arch_arg = arch_arg.lower()
     if arch_arg == "x86_64":
