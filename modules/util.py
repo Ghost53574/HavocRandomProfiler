@@ -1,5 +1,6 @@
 """Utility helpers for the Havoc profile generator."""
 
+import argparse
 import datetime
 import json
 import math
@@ -43,6 +44,7 @@ from .constants import (
     WINDOWS_DIR_SYSTEM32,
     WINDOWS_DIR_SYSWOW64,
     WINDOWS_SEP,
+    Arch,
 )
 
 fake: Faker = Faker()
@@ -67,6 +69,17 @@ def str_to_bool(value: str) -> bool:
     if value.lower() in {"true", "t", "1", "yes", "y"}:
         return True
     raise ValueError(f"{value} is not a valid boolean value")
+
+
+def load_config(path: str | None) -> list[str] | None:
+    """Read the JSON config file lines, exiting on read failure."""
+    if not path:
+        return None
+    try:
+        with open(path) as config_file:
+            return config_file.readlines()
+    except OSError as error:
+        print_fail(f"Cannot read config file: {error}")
 
 
 def get_interfaces() -> list[str]:
@@ -194,6 +207,21 @@ def generate_killdate() -> str:
     return killdate.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def generate_endpoint() -> str:
+    """Return a random single-segment endpoint path.
+
+    Havoc routes external listeners on ``POST /:endpoint`` and matches the
+    endpoint against the request URI exactly, so the value must be one
+    path segment with no leading slash.
+    """
+    return uuid.uuid4().hex[:16]
+
+
+def generate_magic_mz() -> str:
+    """Return a random two byte MZ signature replacement."""
+    return uuid.uuid4().hex[:2].upper()
+
+
 def generate_workinghours(
     start: str | None = None, end: str | None = None
 ) -> str:
@@ -264,6 +292,59 @@ def _windir_to_windows_path(spawn: str) -> str:
             return spawn
         return f"{WINDOWS_DIR_ROOT}{directory}{WINDOWS_SEP}{parts[4]}"
     return spawn
+
+
+def load_traffic_profiles(
+    args: argparse.Namespace,
+) -> tuple[list[str], dict[str, Any]]:
+    """Load traffic profiles from a CS directory or the built-in ones."""
+    if args.read != "Nothing":
+        loaded_profiles = get_cs_profiles(args.read)
+        profiles_data = {}
+        names = []
+        for path, cs_profile in loaded_profiles.items():
+            name = path.split("/")[-1]
+            profiles_data[name] = parse_cs_profile(cs_profile, "any")
+            names.append(name)
+        return names, profiles_data
+    return load_profiles()
+
+
+def parse_arch(arch_arg: str) -> Arch | None:
+    """Convert the CLI arch string to an Arch member."""
+    if arch_arg == "Nothing":
+        return None
+    arch_arg = arch_arg.lower()
+    if arch_arg == "x86_64":
+        return Arch.X86_64
+    if arch_arg == "x64":
+        return Arch.X64
+    if arch_arg == "x86":
+        return Arch.X86
+    print_fail(
+        f"Unknown architecture '{arch_arg}'" " (expected x86, x64 or x86_64)"
+    )
+
+
+def parse_port_range(mports: str) -> tuple[int, int]:
+    """Parse the min/max port range argument."""
+    try:
+        ports = [int(p) for p in mports.split(",") if p.strip()]
+        min_port = ports[0] if len(ports) > 0 else 1024
+        max_port = ports[1] if len(ports) > 1 else 65534
+        if min_port >= max_port:
+            raise ValueError("min port >= max port")
+    except ValueError:
+        print_warn(f"Invalid port range '{mports}', using 1024-65534")
+        min_port = 1024
+        max_port = 65534
+    return min_port, max_port
+
+
+def list_profiles(profiles: list[str]) -> None:
+    """Print the supported traffic profiles."""
+    for profile in profiles:
+        print_good(f"Profile: {profile}")
 
 
 def parse_cs_profile(

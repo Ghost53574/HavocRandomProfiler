@@ -1,12 +1,9 @@
 #!/usr/bin/python3
 """Havoc C2 profile generator CLI."""
 
-import argparse
 import sys
-from typing import Any
 
-from modules import generator, util, writer
-from modules.constants import Arch
+from modules import args, generator, util, writer
 
 Profile = generator.Profile
 Writer = writer.Writer
@@ -42,191 +39,21 @@ BANNER = """
 """
 
 
-def build_parser():
-    """Build the CLI argument parser."""
-    parser = argparse.ArgumentParser(
-        prog="Havoc profile generator",
-        description="Generate Havoc C2 profiles with ease and randomness",
-    )
-    parser.add_argument(
-        "-c",
-        "--config",
-        type=argparse.FileType("r"),
-        required=False,
-        help="Config file to use; omit for a completely random profile",
-    )
-    parser.add_argument(
-        "-r",
-        "--read",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Directory to read CS profiles from",
-    )
-    parser.add_argument(
-        "-l",
-        "--list",
-        type=util.str_to_bool,
-        nargs="?",
-        const=True,
-        default=False,
-        help="List supported profiles",
-    )
-    parser.add_argument(
-        "-s",
-        "--sysnative",
-        type=util.str_to_bool,
-        nargs="?",
-        const=True,
-        default=False,
-        help="Only support sysnative for spawn to",
-    )
-    parser.add_argument(
-        "-a",
-        "--arch",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Selected architecture between x86, x64 & x86_64",
-    )
-    parser.add_argument(
-        "-p",
-        "--profile",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Select a traffic profile",
-    )
-    parser.add_argument(
-        "-H",
-        "--host",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="The listeners ip",
-    )
-    parser.add_argument(
-        "-S",
-        "--hosts",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="The hosts array in the form of 10.0.0.1,10.0.0.2",
-    )
-    parser.add_argument(
-        "-P",
-        "--port",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Set the port for listeners to listen on",
-    )
-    parser.add_argument(
-        "-L",
-        "--listeners",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Set the listeners to use",
-    )
-    parser.add_argument(
-        "-E",
-        "--evasion",
-        type=util.str_to_bool,
-        nargs="?",
-        const=True,
-        default=False,
-        help="Set beacon defaults to be more evasive",
-    )
-    parser.add_argument(
-        "-M",
-        "--mports",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Set's the min port and max port for randomization",
-    )
-    parser.add_argument(
-        "-o",
-        "--outfile",
-        type=str,
-        action="store",
-        default="Nothing",
-        help="Output file of the final Havoc C2 profile",
-    )
-    parser.add_argument(
-        "-q",
-        "--quiet",
-        type=util.str_to_bool,
-        nargs="?",
-        const=True,
-        default=False,
-        help="Do not show banner",
-    )
-    return parser
+def _arg(value: str, default: str | None = None) -> str | None:
+    """Return the argument value unless it is the 'Nothing' sentinel."""
+    if value == "Nothing":
+        return default
+    return value
 
 
-def _load_traffic_profiles(
-    args: argparse.Namespace,
-) -> tuple[list[str], dict[str, Any]]:
-    """Load traffic profiles from a CS directory or the built-in ones."""
-    if args.read != "Nothing":
-        loaded_profiles = util.get_cs_profiles(args.read)
-        profiles_data = {}
-        names = []
-        for path, cs_profile in loaded_profiles.items():
-            name = path.split("/")[-1]
-            profiles_data[name] = util.parse_cs_profile(cs_profile, "any")
-            names.append(name)
-        return names, profiles_data
-    return util.load_profiles()
-
-
-def _parse_arch(arch_arg: str) -> Arch | None:
-    """Convert the CLI arch string to an Arch member."""
-    if arch_arg == "Nothing":
-        return None
-    arch_arg = arch_arg.lower()
-    if arch_arg == "x86_64":
-        return Arch.X86_64
-    if arch_arg == "x64":
-        return Arch.X64
-    if arch_arg == "x86":
-        return Arch.X86
-    util.print_fail(
-        f"Unknown architecture '{arch_arg}'" " (expected x86, x64 or x86_64)"
-    )
-
-
-def _parse_port_range(mports: str) -> tuple[int, int]:
-    """Parse the min/max port range argument."""
-    try:
-        ports = [int(p) for p in mports.split(",") if p.strip()]
-        min_port = ports[0] if len(ports) > 0 else 1024
-        max_port = ports[1] if len(ports) > 1 else 65534
-        if min_port >= max_port:
-            raise ValueError("min port >= max port")
-    except ValueError:
-        util.print_warn(f"Invalid port range '{mports}', using 1024-65534")
-        min_port = 1024
-        max_port = 65534
-    return min_port, max_port
-
-
-def _list_profiles(profiles: list[str]) -> None:
-    """Print the supported traffic profiles."""
-    for profile in profiles:
-        util.print_good(f"Profile: {profile}")
-
-
-def main():
+def main() -> None:
     """Run the profile generator."""
-    args = build_parser().parse_args()
+    arguments = args.build_parser().parse_args()
 
-    if not args.quiet:
+    if not arguments.quiet:
         print(f"{BANNER}")
 
-    profiles, loaded_profiles_data = _load_traffic_profiles(args)
+    profiles, loaded_profiles_data = util.load_traffic_profiles(arguments)
     if not profiles or not loaded_profiles_data:
         util.print_fail(
             "Loaded profiles failed to load. Make sure there is a"
@@ -234,30 +61,30 @@ def main():
             " directory with CS profiles is specified"
         )
 
-    if args.list:
-        _list_profiles(profiles)
+    if arguments.list:
+        util.list_profiles(profiles)
         sys.exit(0)
 
-    profile = args.profile if args.profile != "Nothing" else "any"
-    arch = _parse_arch(args.arch)
-    host = args.host if args.host != "Nothing" else None
-    hosts = args.hosts if args.hosts != "Nothing" else None
-    port = args.port if args.port != "Nothing" else None
-    listeners = args.listeners if args.listeners != "Nothing" else None
-    outfile = args.outfile if args.outfile != "Nothing" else None
-    config = args.config.readlines() if args.config else None
+    profile = _arg(arguments.profile, "any")
+    arch = util.parse_arch(arguments.arch)
+    host = _arg(arguments.host)
+    hosts = _arg(arguments.hosts)
+    port = _arg(arguments.port)
+    listeners = _arg(arguments.listeners)
+    outfile = _arg(arguments.outfile)
+    config = util.load_config(path=arguments.config)
 
-    if args.mports != "Nothing":
-        min_port, max_port = _parse_port_range(args.mports)
+    if arguments.mports != "Nothing":
+        min_port, max_port = util.parse_port_range(arguments.mports)
     else:
         min_port = 1024
         max_port = 65534
 
-    if not args.quiet:
+    if not arguments.quiet:
         util.print_warn(f"""Options were:
     config:      {config is not None}
-    sysnative:   {args.sysnative}
-    evasion:     {args.evasion}
+    sysnative:   {arguments.sysnative}
+    evasion:     {arguments.evasion}
     profile:     {profile}
     arch:        {arch.name if arch else None}
     host:        {host}
@@ -268,12 +95,12 @@ def main():
 """)
 
     generated_profile = Profile(
-        quiet=args.quiet,
+        quiet=arguments.quiet,
         profile_names=profiles,
         profiles=loaded_profiles_data,
         profile=profile,
-        sysnative=args.sysnative,
-        evasion=args.evasion,
+        sysnative=arguments.sysnative,
+        evasion=arguments.evasion,
         min_port=min_port,
         max_port=max_port,
         config=config,
@@ -284,8 +111,9 @@ def main():
         arch=arch,
     )
 
-    if not args.quiet and outfile:
+    if not arguments.quiet and outfile:
         util.print_good(f"Saving profile to {outfile}")
+
     Writer(filename=outfile).write(profile=generated_profile.to_dict())
 
 

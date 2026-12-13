@@ -358,21 +358,35 @@ class Profile:
 
                     listener_cert: Cert | None = None
                     cert_config = listener_data.get("cert")
-                    if cert_config:
-                        listener_cert = Cert(
-                            cert_config.get("cert"),
-                            cert_config.get("key"),
-                        )
+                    if cert_config is not None:
+                        cert_path = cert_config.get("cert")
+                        key_path = cert_config.get("key")
+                        if cert_path and key_path:
+                            listener_cert = Cert(cert_path, key_path)
+                        else:
+                            util.print_warn(
+                                "Skipping cert block: no cert/key paths"
+                                " configured (certificates cannot be"
+                                " generated)"
+                            )
 
                     listener_proxy: Proxy | None = None
                     proxy_config = listener_data.get("proxy")
-                    if proxy_config:
-                        listener_proxy = Proxy(
-                            proxy_config.get("host"),
-                            proxy_config.get("port"),
-                            proxy_config.get("user"),
-                            proxy_config.get("pass"),
-                        )
+                    if proxy_config is not None:
+                        proxy_host = proxy_config.get("host")
+                        proxy_port = proxy_config.get("port")
+                        if proxy_host and proxy_port:
+                            listener_proxy = Proxy(
+                                proxy_host,
+                                proxy_port,
+                                proxy_config.get("user"),
+                                proxy_config.get("pass"),
+                            )
+                        else:
+                            util.print_warn(
+                                "Skipping proxy block: no host/port"
+                                " configured"
+                            )
 
                     listener_response = listener_data.get("response")
                     if profile_response and not listener_response:
@@ -422,14 +436,10 @@ class Profile:
                 elif listener_type == "external":
                     listener_endpoint = listener_data.get("endpoint")
                     if not listener_endpoint:
-                        util.print_warn(
-                            "Skipping external listener"
-                            f" '{listener_name}': no endpoint configured"
-                        )
-                    else:
-                        listeners.add_external_listener(
-                            ExternalListener(listener_name, listener_endpoint)
-                        )
+                        listener_endpoint = util.generate_endpoint()
+                    listeners.add_external_listener(
+                        ExternalListener(listener_name, listener_endpoint)
+                    )
         return listeners
 
     def _build_default_listeners(self, data: dict[str, Any]) -> Listeners:
@@ -478,14 +488,14 @@ class Profile:
     def _build_service(self) -> Service | None:
         """Build the optional service block."""
         service_block = self.config.get("service")
-        if not service_block:
+        if service_block is None:
             return None
         if not self.quiet:
             util.print_good("Creating optional service block")
         service_endpoint = service_block.get("endpoint")
-        service_password = service_block.get("password")
         if not service_endpoint:
-            return None
+            service_endpoint = util.generate_endpoint()
+        service_password = service_block.get("password")
         if not service_password:
             service_password = fake.password()
         return Service(endpoint=service_endpoint, password=service_password)
@@ -493,12 +503,15 @@ class Profile:
     def _build_webhook(self) -> WebHook | None:
         """Build the optional webhook block."""
         webhook_block = self.config.get("webhook")
-        if not webhook_block:
+        if webhook_block is None:
             return None
         discord = webhook_block.get("discord") or {}
         url = discord.get("url")
         if not url:
-            util.print_warn("Skipping webhook block: no discord url set")
+            util.print_warn(
+                "Skipping webhook block: no discord url set (webhook"
+                " urls cannot be generated)"
+            )
             return None
         if not self.quiet:
             util.print_good("Creating optional webhook block")
@@ -517,10 +530,18 @@ class Profile:
         """Build the optional demon binary block."""
         binary_block = demon_block.get("binary")
         binary: Binary | None = None
-        if binary_block:
+        if binary_block is not None:
             header = binary_block.get("header") or {}
-            magic_x64 = header.get("magicmzx64") or header.get("magic_mz_x64")
-            magic_x86 = header.get("magicmzx86") or header.get("magic_mz_x86")
+            magic_x64 = (
+                header.get("magicmzx64")
+                or header.get("magic_mz_x64")
+                or util.generate_magic_mz()
+            )
+            magic_x86 = (
+                header.get("magicmzx86")
+                or header.get("magic_mz_x86")
+                or util.generate_magic_mz()
+            )
             compile_time = header.get("compile_time") or header.get(
                 "compiletime"
             )
@@ -530,26 +551,17 @@ class Profile:
             image_size_x86 = header.get("image_size_x86") or header.get(
                 "imagesizex86"
             )
-            if magic_x64 or magic_x86:
-                binary = Binary(
-                    Header(
-                        magic_mz_x64=magic_x64,
-                        magic_mz_x86=magic_x86,
-                        compile_time=compile_time,
-                        image_size_x64=image_size_x64,
-                        image_size_x86=image_size_x86,
-                    ),
-                    replace_strings_x64=(
-                        binary_block.get("replace_strings_x64")
-                    ),
-                    replace_strings_x86=(
-                        binary_block.get("replace_strings_x86")
-                    ),
-                )
-            else:
-                util.print_warn(
-                    "demon.binary has no header magic values; ignoring"
-                )
+            binary = Binary(
+                Header(
+                    magic_mz_x64=magic_x64,
+                    magic_mz_x86=magic_x86,
+                    compile_time=compile_time,
+                    image_size_x64=image_size_x64,
+                    image_size_x86=image_size_x86,
+                ),
+                replace_strings_x64=(binary_block.get("replace_strings_x64")),
+                replace_strings_x86=(binary_block.get("replace_strings_x86")),
+            )
         if not binary and (profile_magic_x64 or profile_magic_x86):
             binary = Binary(
                 Header(
